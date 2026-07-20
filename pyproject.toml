@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tooldock-ai"
+version = "1.0.0"
+description = "Turn typed Python functions into CLI, REST, and MCP tools."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Jay Tyagi" },
+]
+keywords = ["ai", "api", "cli", "mcp", "pydantic", "tools"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+    "Typing :: Typed",
+]
+dependencies = [
+    "fastapi>=0.139,<0.140",
+    "mcp>=1.27,<2",
+    "pydantic>=2.12,<3",
+    "typer>=0.27,<0.28",
+    "uvicorn>=0.51,<0.52",
+]
+
+[project.urls]
+Homepage = "https://github.com/jaytyagiwithai-wq/tooldock_1.0"
+Documentation = "https://github.com/jaytyagiwithai-wq/tooldock_1.0#readme"
+Issues = "https://github.com/jaytyagiwithai-wq/tooldock_1.0/issues"
+Source = "https://github.com/jaytyagiwithai-wq/tooldock_1.0"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.7,<3",
+    "pytest>=8.4,<10",
+    "ruff>=0.12,<1",
+    "twine>=6,<7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tooldock"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
