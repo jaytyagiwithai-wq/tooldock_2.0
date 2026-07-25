@@ -6,8 +6,8 @@ same function contract; they do not create independent execution paths.
 ## Setup
 
 ```console
-git clone https://github.com/jaytyagiwithai-wq/tooldock_1.0.git
-cd tooldock_1.0
+git clone https://github.com/jaytyagiwithai-wq/tooldock_2.0.git
+cd tooldock_2.0
 uv sync --group dev
 ```
 

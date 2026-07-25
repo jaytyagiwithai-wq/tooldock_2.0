@@ -9,8 +9,12 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter, create_model
 from .specs import ParameterSpec, ToolSpec
 
 
-_INPUT_MODEL_CACHE: WeakKeyDictionary[Any, type[BaseModel]] = WeakKeyDictionary()
-_OUTPUT_MODEL_CACHE: WeakKeyDictionary[Any, type[BaseModel]] = WeakKeyDictionary()
+_INPUT_MODEL_CACHE: WeakKeyDictionary[Any, dict[str, type[BaseModel]]] = (
+    WeakKeyDictionary()
+)
+_OUTPUT_MODEL_CACHE: WeakKeyDictionary[Any, dict[str, type[BaseModel]]] = (
+    WeakKeyDictionary()
+)
 _OUTPUT_ADAPTER_CACHE: WeakKeyDictionary[Any, TypeAdapter[Any]] = WeakKeyDictionary()
 _CACHE_LOCK = RLock()
 
@@ -36,7 +40,7 @@ def build_field_definitions(spec: ToolSpec) -> dict[str, tuple[Any, Any]]:
 def build_input_model(spec: ToolSpec) -> type[BaseModel]:
     """Create a Pydantic model class for one tool's inputs."""
     with _CACHE_LOCK:
-        cached = _INPUT_MODEL_CACHE.get(spec.function)
+        cached = _INPUT_MODEL_CACHE.get(spec.function, {}).get(spec.name)
         if cached is not None:
             return cached
 
@@ -49,10 +53,11 @@ def build_input_model(spec: ToolSpec) -> type[BaseModel]:
     )
 
     with _CACHE_LOCK:
-        existing = _INPUT_MODEL_CACHE.get(spec.function)
+        models = _INPUT_MODEL_CACHE.setdefault(spec.function, {})
+        existing = models.get(spec.name)
         if existing is not None:
             return existing
-        _INPUT_MODEL_CACHE[spec.function] = model
+        models[spec.name] = model
 
     return model
 
@@ -66,7 +71,7 @@ def build_input_schema(spec: ToolSpec) -> dict[str, Any]:
 def build_output_model(spec: ToolSpec) -> type[BaseModel]:
     """Create the object envelope required by MCP structured output."""
     with _CACHE_LOCK:
-        cached = _OUTPUT_MODEL_CACHE.get(spec.function)
+        cached = _OUTPUT_MODEL_CACHE.get(spec.function, {}).get(spec.name)
         if cached is not None:
             return cached
 
@@ -77,10 +82,11 @@ def build_output_model(spec: ToolSpec) -> type[BaseModel]:
     )
 
     with _CACHE_LOCK:
-        existing = _OUTPUT_MODEL_CACHE.get(spec.function)
+        models = _OUTPUT_MODEL_CACHE.setdefault(spec.function, {})
+        existing = models.get(spec.name)
         if existing is not None:
             return existing
-        _OUTPUT_MODEL_CACHE[spec.function] = model
+        models[spec.name] = model
 
     return model
 

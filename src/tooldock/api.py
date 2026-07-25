@@ -16,6 +16,7 @@ from .errors import (
     ToolOutputValidationError,
 )
 from .facade import ToolDock
+from .history import execution_source
 from .schema import build_input_model
 from .specs import ToolSpec
 
@@ -44,7 +45,8 @@ def build_api_endpoint(dock: ToolDock, spec: ToolSpec) -> Endpoint:
     if spec.is_async:
 
         async def endpoint(payload: Any) -> Any:
-            return await dock.execute(spec.name, dict(payload))
+            with execution_source("rest"):
+                return await dock.execute(spec.name, dict(payload))
 
     else:
 
@@ -52,7 +54,8 @@ def build_api_endpoint(dock: ToolDock, spec: ToolSpec) -> Endpoint:
             # FastAPI runs ordinary `def` endpoints in a worker thread. The
             # worker owns this short-lived loop, so the server loop is not
             # blocked by synchronous user code.
-            return asyncio.run(dock.execute(spec.name, dict(payload)))
+            with execution_source("rest"):
+                return asyncio.run(dock.execute(spec.name, dict(payload)))
 
     _apply_endpoint_metadata(endpoint, spec, input_model)
     return endpoint
@@ -111,6 +114,7 @@ def build_api(
         path = f"{route_prefix}/{command_name}"
         summary = spec.description.splitlines()[0] if spec.description else spec.name
 
+        policy = spec.policy.to_dict()
         app.add_api_route(
             path,
             build_api_endpoint(dock, spec),
@@ -123,7 +127,8 @@ def build_api(
             responses={
                 500: {"description": "Tool execution or output validation failed"}
             },
-            tags=["tools"],
+            tags=list(dict.fromkeys(("tools", *spec.policy.tags))),
+            openapi_extra={"x-tooldock-policy": policy},
         )
 
     return app

@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from click.utils import strip_ansi
 from pydantic import BaseModel, ValidationError
 from typer.testing import CliRunner
 
@@ -27,15 +28,17 @@ def test_build_cli_discovers_commands_and_preserves_signature() -> None:
 
     root_help = runner.invoke(app, ["--help"])
     command_help = runner.invoke(app, ["calculate-shipping", "--help"])
+    root_output = strip_ansi(root_help.output)
+    command_output = strip_ansi(command_help.output)
 
     assert root_help.exit_code == 0
-    assert "calculate-shipping" in root_help.output
-    assert "Calculate a shipping price." in root_help.output
+    assert "calculate-shipping" in root_output
+    assert "Calculate a shipping price." in root_output
 
     assert command_help.exit_code == 0
-    assert "city" in command_help.output
-    assert "weight" in command_help.output
-    assert "--express" in command_help.output
+    assert "city" in command_output
+    assert "weight" in command_output
+    assert "--express" in command_output
 
 
 def test_cli_executes_sync_tool_and_prints_scalar_output() -> None:

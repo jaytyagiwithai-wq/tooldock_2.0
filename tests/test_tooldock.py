@@ -1,13 +1,25 @@
 import asyncio
 
-from tooldock import ToolDock, __version__, build_api, build_cli, build_mcp
+from tooldock import (
+    ToolDock,
+    __version__,
+    build_api,
+    build_cli,
+    build_manifest,
+    build_mcp,
+    build_studio,
+    run_doctor,
+)
 
 
 def test_public_release_surface_and_version() -> None:
-    assert __version__ == "1.0.0"
+    assert __version__ == "2.0.0"
     assert callable(build_cli)
     assert callable(build_api)
     assert callable(build_mcp)
+    assert callable(build_manifest)
+    assert callable(build_studio)
+    assert callable(run_doctor)
 
 
 def test_tool_decorator_registers_and_preserves_function() -> None:

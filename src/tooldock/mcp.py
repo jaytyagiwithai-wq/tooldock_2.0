@@ -16,6 +16,7 @@ from .errors import (
     ToolOutputValidationError,
 )
 from .facade import ToolDock
+from .history import execution_source
 from .schema import build_output_schema, serialize_output
 from .specs import ToolSpec
 
@@ -30,6 +31,37 @@ def _tool_definition(dock: ToolDock, spec: ToolSpec) -> mcp_types.Tool:
         description=spec.description or None,
         inputSchema=dock.input_schema(spec.name),
         outputSchema=build_output_schema(spec),
+        annotations=_mcp_annotations(spec),
+    )
+
+
+def _mcp_annotations(spec: ToolSpec) -> mcp_types.ToolAnnotations | None:
+    """Translate declared policy into standard MCP safety hints."""
+    policy = spec.policy
+    if (
+        policy.risk == "unknown"
+        and policy.idempotent is None
+        and policy.open_world is None
+    ):
+        return None
+
+    read_only = {
+        "unknown": None,
+        "read": True,
+        "write": False,
+        "destructive": False,
+    }[policy.risk]
+    destructive = {
+        "unknown": None,
+        "read": False,
+        "write": False,
+        "destructive": True,
+    }[policy.risk]
+    return mcp_types.ToolAnnotations(
+        readOnlyHint=read_only,
+        destructiveHint=destructive,
+        idempotentHint=policy.idempotent,
+        openWorldHint=policy.open_world,
     )
 
 
@@ -71,11 +103,21 @@ async def _execute_mcp_tool(
 ) -> Any:
     """Execute without letting synchronous tools block MCP's event loop."""
     if spec.is_async:
-        return await dock.execute(spec.name, arguments)
+        with execution_source("mcp"):
+            return await dock.execute(spec.name, arguments)
 
     return await anyio.to_thread.run_sync(
-        lambda: anyio.run(dock.execute, spec.name, arguments)
+        lambda: anyio.run(_execute_sync_via_dock, dock, spec.name, arguments)
     )
+
+
+async def _execute_sync_via_dock(
+    dock: ToolDock,
+    tool_name: str,
+    arguments: dict[str, Any],
+) -> Any:
+    with execution_source("mcp"):
+        return await dock.execute(tool_name, arguments)
 
 
 def build_mcp(

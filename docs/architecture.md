@@ -1,83 +1,122 @@
 # Architecture
 
-ToolDock keeps function semantics separate from transport behavior. Each
-adapter reads the same immutable metadata and enters the same validation and
-execution boundary.
+ToolDock is a contract compiler around ordinary Python functions. Function
+semantics stay independent of CLI, HTTP, MCP, and Studio behavior.
 
 ```text
-@dock.tool
-    -> inspect function signature and resolved type hints
-    -> frozen ToolSpec stored in ToolRegistry
-    -> cached Pydantic input model and output adapter
-    -> CLI, REST, or MCP adapter
-    -> validated Python call
+@dock.tool(policy)
+        │
+        ▼
+signature inspection ──> frozen ToolSpec ──> ToolRegistry
+                               │
+                               ▼
+                   Pydantic schema + validators
+                               │
+             ┌─────────────────┼──────────────────┐
+             ▼                 ▼                  ▼
+          execute()         manifest           doctor
+             │                 │                  │
+       CLI / REST / MCP     Studio + code      CI findings
 ```
 
-## Core objects
+## Core contract
 
-`ToolDock` is the public facade. It owns a `ToolRegistry` and delegates
-inspection, schema generation, and execution to focused internal modules.
+`ToolDock` is the public facade. It owns a `ToolRegistry` and a bounded
+`ExecutionHistory`.
 
-`ToolSpec` and `ParameterSpec` are frozen dataclasses. They form the
-transport-neutral contract used by every adapter. Freezing them matters because
-the schema caches are keyed by function identity and assume metadata does not
-change after registration.
+`ToolSpec`, `ParameterSpec`, and `ToolPolicy` are frozen dataclasses. Together
+they describe callable identity, inputs, output, scheduling, documentation, and
+declared safety without referring to any transport.
 
-The schema engine creates Pydantic models dynamically. Compiled input models,
-MCP output-envelope models, and output `TypeAdapter` instances are cached in
-`WeakKeyDictionary` objects protected by an `RLock`. Weak keys avoid retaining
-temporary functions forever; the lock protects server-side concurrent access.
+Registration is explicit and returns the original function. The configurable
+decorator only replaces metadata on the immutable inspected spec:
 
-## Execution pipeline
+```python
+@dock.tool(name="public-name", risk="read", idempotent=True)
+def internal_name(value: int) -> int:
+    return value
+```
 
-Every public call follows the same order:
+## Schema and execution
 
-1. Validate and coerce the input mapping.
-2. Preserve validated Python objects such as nested Pydantic models.
+The schema engine dynamically creates Pydantic input models. Compiled input
+models, MCP output-envelope models, and output `TypeAdapter` objects are cached
+in `WeakKeyDictionary` instances protected by an `RLock`. Weak keys avoid
+retaining temporary functions; the lock protects concurrent server access.
+
+Every call follows one pipeline:
+
+1. Validate and coerce the untrusted input mapping.
+2. Preserve typed Python values such as nested Pydantic models.
 3. Invoke the sync or async function.
-4. Strictly validate its return value.
-5. Let the active adapter serialize or display the result.
+4. Strictly validate its returned value.
+5. Let the active adapter serialize or display the validated result.
 
-Validation and serialization are intentionally separate. Function parameters
-receive Python objects, while transport boundaries receive JSON-compatible
-values.
+Validation and serialization are separate. User functions receive Python
+objects, while transport boundaries receive JSON-compatible values.
 
 ## Adapter scheduling
 
-The CLI owns a short-lived event loop for a command invocation.
+The CLI owns a short-lived event loop for one invocation.
 
-FastAPI runs ordinary synchronous endpoints in its worker pool, while async
+FastAPI runs ordinary `def` endpoints in its worker pool, while `async def`
 endpoints remain on the server event loop.
 
-The MCP adapter awaits async tools directly and offloads synchronous tools to a
-worker thread. A blocking Python function therefore does not freeze protocol
-traffic for unrelated MCP requests.
+The MCP adapter awaits async tools directly and offloads sync tools to a worker
+thread. A blocking Python function therefore does not freeze unrelated protocol
+traffic.
+
+An execution-source `ContextVar` labels adapter calls as `cli`, `rest`, `mcp`,
+or `studio` without adding a parameter to the public `execute()` method. The
+label follows async tasks safely and preserves compatibility with subclasses.
+
+## Control-plane modules
+
+The manifest is the machine-readable join point. It combines input/output
+schemas, policy, scheduling, and CLI/REST/MCP coordinates. Studio renders it;
+automation can consume the same data through `tooldock manifest`.
+
+Doctor inspects the manifest without running user code. Its findings cover
+missing descriptions, undeclared risk, signatures Typer cannot represent, and
+policy combinations that deserve review.
+
+Studio adds control-plane routes to the generated FastAPI app. Its invocation
+route re-enters `dock.execute()`, so the visual runner cannot bypass the shared
+validator or error boundary.
+
+The flight recorder stores only call ID, tool name, source, status, UTC start,
+duration, and exception class. Arguments, outputs, and exception messages are
+deliberately absent. Storage is in-memory, bounded, and thread-safe.
 
 ## Startup snapshots
 
-`build_cli`, `build_api`, and `build_mcp` inspect the registry once. Register all
-functions before constructing an adapter:
+CLI, REST, MCP, manifests, and Studio inspect the registry when built. Register
+all functions first:
 
 ```python
 dock = ToolDock()
 
-@dock.tool
+@dock.tool(risk="read")
 def first() -> str:
+    """Return readiness."""
     return "ready"
 
-app = build_api(dock)
+app = build_studio(dock)
 ```
 
-Late registration does not mutate a running command tree, route table, or MCP
-capability list. Dynamic plugins require a separate lifecycle and are outside
-the 1.0 contract.
+Late registration does not mutate a running command tree, route table, MCP
+capability list, or browser manifest.
 
 ## Trust boundaries
 
 Registration is an allowlist. ToolDock never scans a module and exposes every
 callable automatically.
 
-Inputs remain untrusted even when a client claims to have validated them. REST
-and MCP hide runtime and output-contract details because exceptions can contain
-credentials, paths, or private data. Local CLI output is more detailed because
-the operator is the developer running the process.
+Policy fields are interoperable hints, not enforcement. Authentication,
+authorization, rate limiting, confirmation, and business invariants remain
+application responsibilities.
+
+REST and MCP redact runtime and output-contract details because exceptions can
+contain credentials, paths, private data, or returned secrets. The local CLI is
+more verbose for its developer operator. Studio is intended for a trusted local
+development machine and binds to `127.0.0.1` by default.

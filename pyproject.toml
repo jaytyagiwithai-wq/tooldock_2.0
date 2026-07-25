@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tooldock-ai"
-version = "1.0.0"
-description = "Turn typed Python functions into CLI, REST, and MCP tools."
+version = "2.0.0"
+description = "Turn typed Python functions into CLI, REST, MCP, and a live Tool Studio."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -13,7 +13,16 @@ license-files = ["LICENSE"]
 authors = [
     { name = "Jay Tyagi" },
 ]
-keywords = ["ai", "api", "cli", "mcp", "pydantic", "tools"]
+keywords = [
+    "ai",
+    "api",
+    "cli",
+    "developer-tools",
+    "mcp",
+    "openapi",
+    "pydantic",
+    "tools",
+]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
@@ -34,10 +43,13 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/jaytyagiwithai-wq/tooldock_1.0"
-Documentation = "https://github.com/jaytyagiwithai-wq/tooldock_1.0#readme"
-Issues = "https://github.com/jaytyagiwithai-wq/tooldock_1.0/issues"
-Source = "https://github.com/jaytyagiwithai-wq/tooldock_1.0"
+Homepage = "https://github.com/jaytyagiwithai-wq/tooldock_2.0"
+Documentation = "https://github.com/jaytyagiwithai-wq/tooldock_2.0#readme"
+Issues = "https://github.com/jaytyagiwithai-wq/tooldock_2.0/issues"
+Source = "https://github.com/jaytyagiwithai-wq/tooldock_2.0"
+
+[project.scripts]
+tooldock = "tooldock.launcher:main"
 
 [dependency-groups]
 dev = [

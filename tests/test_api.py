@@ -34,7 +34,7 @@ def test_api_generates_routes_and_openapi_schema() -> None:
 def test_api_uses_package_version_by_default() -> None:
     app = build_api(ToolDock())
 
-    assert app.version == "1.0.0"
+    assert app.version == "2.0.0"
 
 
 def test_api_executes_sync_tool_with_validated_json_body() -> None:

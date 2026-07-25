@@ -1,52 +1,55 @@
 # MCP integration
 
-ToolDock 1.0 exposes registered functions as MCP tools over stdio. It implements
-the server-side tools capability only; resources and prompts are separate MCP
-primitives and are not synthesized from functions.
+ToolDock exposes registered functions as MCP tools over stdio. It implements
+the tools capability; resources and prompts are separate MCP primitives and are
+not synthesized from functions.
 
-## Run the example
+## Launch from an MCP client
 
-From the repository root:
-
-```console
-uv run python -m examples.mcp_server
-```
-
-The process waits for an MCP client. It should not print a prompt.
-
-## Client configuration
-
-Use an absolute project path. A typical stdio configuration is:
+Install ToolDock and point the client at the installed launcher:
 
 ```json
 {
   "mcpServers": {
-    "tooldock-shipping": {
-      "command": "uv",
+    "warehouse-tools": {
+      "command": "tooldock",
       "args": [
-        "--directory",
-        "C:\\absolute\\path\\to\\tooldock_1.0",
-        "run",
-        "python",
-        "-m",
-        "examples.mcp_server"
+        "mcp",
+        "C:\\absolute\\path\\to\\tools.py:dock"
       ]
     }
   }
 }
 ```
 
-Client configuration locations vary by host. Restart the host after changing
-its MCP configuration.
+The process waits silently for its MCP client. It is not an interactive prompt.
+Client configuration locations vary by host; restart the host after changing
+its configuration.
 
-## Protocol behavior
+You can also construct and run a server in Python with `build_mcp()` and
+`run_mcp()`.
 
-`tools/list` exposes each function's name, docstring, input JSON Schema, and an
-object-shaped output schema.
+## Discovery and execution
+
+`tools/list` exposes each public name, description, input JSON Schema,
+object-shaped output schema, and declared safety hints.
+
+ToolDock maps policies to standard MCP annotations:
+
+| ToolDock policy | MCP annotation |
+| --- | --- |
+| `risk="read"` | `readOnlyHint: true`, `destructiveHint: false` |
+| `risk="write"` | `readOnlyHint: false`, `destructiveHint: false` |
+| `risk="destructive"` | `readOnlyHint: false`, `destructiveHint: true` |
+| `idempotent=...` | `idempotentHint` |
+| `open_world=...` | `openWorldHint` |
+
+These annotations help clients plan and confirm actions, but the MCP
+specification treats them as hints. Never use them as authorization.
 
 `tools/call` sends arguments through `dock.execute()`. ToolDock remains the
-authoritative runtime validator rather than applying a second JSON Schema
-validator with different coercion rules.
+authoritative runtime validator rather than applying a second JSON Schema pass
+with different coercion behavior.
 
 MCP structured output always uses one envelope:
 
@@ -56,32 +59,34 @@ MCP structured output always uses one envelope:
 }
 ```
 
-This accommodates Python functions returning scalars, lists, dictionaries,
-models, or `None` while satisfying MCP's object-shaped structured-content
-contract.
+This supports Python functions returning scalars, lists, dictionaries, models,
+or `None` while satisfying MCP's object-shaped structured-content contract.
 
 ## Debugging
 
-Use the MCP Inspector to discover and invoke the server:
+Run ToolDock Doctor before connecting a client:
+
+```console
+tooldock doctor C:\absolute\path\to\tools.py:dock --strict
+```
+
+Use the MCP Inspector for discovery and live calls:
 
 ```console
 npx -y @modelcontextprotocol/inspector \
-  uv --directory C:\absolute\path\to\tooldock_1.0 \
-  run python -m examples.mcp_server
+  tooldock mcp C:\absolute\path\to\tools.py:dock
 ```
 
-## Stdio logging rule
+## Stdio rule
 
-Stdout belongs to JSON-RPC framing. Any debug `print()` sent to stdout can
-corrupt the connection. Server code and registered tools should use Python
-logging or `print(..., file=sys.stderr)`.
+Stdout belongs to JSON-RPC framing. Debug `print()` calls on stdout can corrupt
+the connection. Use Python logging or `print(..., file=sys.stderr)`.
 
 Local stdio servers run with the user's operating-system permissions. Treat
-paths, URLs, commands, and credentials in tool arguments as untrusted data.
+paths, URLs, commands, credentials, and tool arguments as untrusted.
 
 ## Remote MCP
 
-Streamable HTTP is not included in the 1.0 adapter. A remote server requires an
-explicit authentication, authorization, TLS, origin, session, and multi-user
-isolation design. A host application can add that transport after establishing
-those policies rather than inheriting unsafe defaults from the library.
+ToolDock's built-in MCP transport is local stdio. Remote MCP needs an explicit
+authentication, authorization, TLS, origin, session, and multi-user isolation
+design. Version 2.0 does not invent insecure remote defaults.

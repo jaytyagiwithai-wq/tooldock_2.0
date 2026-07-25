@@ -15,6 +15,7 @@ from .errors import (
     ToolOutputValidationError,
 )
 from .facade import ToolDock
+from .history import execution_source
 from .schema import serialize_output
 from .specs import ToolSpec
 
@@ -53,7 +54,8 @@ def build_command_callback(
     @wraps(spec.function)
     def command(**raw_input: Any) -> None:
         try:
-            output = asyncio.run(dock.execute(spec.name, raw_input))
+            with execution_source("cli"):
+                output = asyncio.run(dock.execute(spec.name, raw_input))
         except ToolInputValidationError as error:
             print_validation_error(error)
             raise typer.Exit(code=2) from None
