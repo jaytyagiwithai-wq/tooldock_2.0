@@ -35,11 +35,11 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "fastapi>=0.139,<0.140",
-    "mcp>=1.27,<2",
+    "fastapi>=0.139,<0.142",
+    "mcp>=1.27,<3",
     "pydantic>=2.12,<3",
     "typer>=0.27,<0.28",
-    "uvicorn>=0.51,<0.52",
+    "uvicorn>=0.51,<0.53",
 ]
 
 [project.urls]
@@ -56,7 +56,7 @@ dev = [
     "httpx2>=2.7,<3",
     "pytest>=8.4,<10",
     "ruff>=0.12,<1",
-    "twine>=6,<7",
+    "twine>=6,<8",
 ]
 
 [tool.pytest.ini_options]
